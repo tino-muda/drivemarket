@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveMarket | Secure Database Marketplace</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        :root { --primary: #2563eb; --edit: #eab308; --danger: #ef4444; --dark: #1e293b; --light: #f8fafc; --border: #e2e8f0; }
+        body { background-color: var(--light); color: var(--dark); padding-bottom: 50px; }
+
+        /* Auth Screen Window Grid */
+        #authScreen { position: fixed; inset: 0; background: var(--dark); z-index: 1000; display: flex; justify-content: center; align-items: center; padding: 1rem; overflow-y: auto; }
+        .auth-container { background: white; padding: 2.5rem; border-radius: 12px; width: 100%; max-width: 500px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); }
+        .auth-container h2 { margin-bottom: 0.5rem; color: var(--dark); text-align: center; }
+        
+        .auth-tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 1.5rem; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: none; font-size: 1rem; font-weight: bold; color: #64748b; cursor: pointer; text-align: center; }
+        .tab-btn.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
+        
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+
+        .auth-field { width: 100%; padding: 0.75rem; margin-bottom: 1rem; border: 1px solid var(--border); border-radius: 6px; outline: none; }
+        .btn-login { width: 100%; background: var(--primary); color: white; border: none; padding: 0.75rem; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; margin-top: 0.5rem; }
+        .btn-guest { width: 100%; background: transparent; border: 1px solid #cbd5e1; color: var(--dark); padding: 0.75rem; border-radius: 6px; margin-top: 1rem; cursor: pointer; font-weight: 500; }
+
+        /* Main Header Structure */
+        header { background: white; padding: 1rem 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+        .logo { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+        .badge { background: #e2e8f0; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+        .logout-btn { background: none; border: none; color: var(--danger); cursor: pointer; margin-left: 1rem; font-weight: 500; }
+
+        /* Admin Form Control Panel */
+        .admin-section { max-width: 1200px; margin: 2rem auto; padding: 1.5rem; background: white; border-radius: 8px; border: 1px solid var(--border); display: none; }
+        .admin-section h2 { margin-bottom: 1rem; color: var(--primary); }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+        input, select { padding: 0.6rem; border: 1px solid var(--border); border-radius: 4px; outline: none; }
+        .btn-add { background: var(--primary); color: white; border: none; padding: 0.7rem; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-cancel { background: #64748b; color: white; border: none; padding: 0.7rem; border-radius: 4px; cursor: pointer; display: none; }
+
+        /* Content Grid */
+        .container { max-width: 1200px; margin: 2rem auto; display: grid; grid-template-columns: 250px 1fr; gap: 2rem; padding: 0 1rem; }
+        .listings { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+        .car-card { background: white; border-radius: 8px; border: 1px solid var(--border); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+        
+        /* Sliders */
+        .slider-container { position: relative; width: 100%; height: 180px; background: #e2e8f0; cursor: zoom-in; }
+        .car-img { width: 100%; height: 100%; object-fit: cover; }
+        .slider-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; padding: 8px 12px; cursor: pointer; font-weight: bold; border-radius: 3px; z-index: 10; }
+        .prev-btn { left: 5px; }
+        .next-btn { right: 5px; }
+        .img-counter { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: white; padding: 2px 8px; font-size: 0.75rem; border-radius: 10px; }
+
+        /* Typography & Details inside Card */
+        .car-info { padding: 1rem; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .car-price { color: var(--primary); font-weight: bold; font-size: 1.2rem; }
+        .call-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: #16a34a; font-weight: bold; text-decoration: none; font-size: 0.95rem; }
+        .call-link:hover { text-underline-position: under; text-decoration: underline; }
+
+        .actions-div { display: flex; gap: 0.5rem; margin-top: 1rem; display: none; }
+        .btn-action { flex: 1; padding: 6px; border: none; border-radius: 4px; cursor: pointer; color: white; font-size: 0.85rem; font-weight: 500; }
+        .del-bg { background: var(--danger); }
+        .edit-bg { background: var(--edit); }
+
+        /* Full Screen Lightbox Modal */
+        #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 2000; display: none; justify-content: center; align-items: center; cursor: zoom-out; }
+        #lightboxImg { max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 4px; }
+        .close-lightbox { position: absolute; top: 20px; right: 30px; color: white; font-size: 2.5rem; font-weight: bold; cursor: pointer; }
+
+        @media (max-width: 768px) { .container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div id="lightbox" onclick="closeFullscreen()">
+        <span class="close-lightbox">&times;</span>
+        <img id="lightboxImg" src="" alt="Enlarged view">
+    </div>
+
+    <div id="authScreen">
+        <div class="auth-container">
+            <h2>DriveMarket</h2>
+            
+            <div class="auth-tabs">
+                <button id="tabLogin" class="tab-btn active" onclick="switchTab('login')">Admin Log In</button>
+                <button id="tabRegister" class="tab-btn" onclick="switchTab('register')">Register Admin</button>
+            </div>
+
+            <div id="loginFormZone" class="auth-form active">
+                <input type="text" id="loginUsername" class="auth-field" placeholder="Admin Username">
+                <input type="password" id="loginPassword" class="auth-field" placeholder="Personal Password">
+                <button class="btn-login" onclick="handleLogin()">Log In As Admin</button>
+            </div>
+
+            <div id="registerFormZone" class="auth-form">
+                <input type="text" id="regUsername" class="auth-field" placeholder="Choose Admin Username">
+                <input type="password" id="regPassword" class="auth-field" placeholder="Create Personal Password">
+                <input type="password" id="regMasterKey" class="auth-field" placeholder="Master Access Key ('projectcars')">
+                <button class="btn-login" style="background: #16a34a;" onclick="handleRegister()">Complete Registration</button>
+            </div>
+
+            <button class="btn-guest" onclick="loginAsGuest()">Browse Workspace as Guest Buyer</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo">DriveMarket</div>
+        <div>
+            <span id="roleBadge" class="badge">Buyer Mode</span>
+            <button class="logout-btn" onclick="logout()">Exit</button>
+        </div>
+    </header>
+
+    <section class="admin-section" id="adminPanel">
+        <h2 id="formTitle">Add a New Car Listing</h2>
+        <form id="carForm" class="form-grid">
+            <input type="text" id="formMake" placeholder="Make (e.g. Toyota)" required>
+            <input type="text" id="formModel" placeholder="Model (e.g. Corolla)" required>
+            <select id="formType">
+                <option value="Sedan">Sedan</option>
+                <option value="SUV">SUV</option>
+                <option value="Truck">Truck</option>
+            </select>
+            <input type="text" id="formPrice" placeholder="Price (e.g. $25,000)" required>
+            <input type="text" id="formYear" placeholder="Year" required>
+            <input type="tel" id="formPhone" placeholder="Phone Number (e.g. +123456789)" required>
+            <input type="text" id="formImg" placeholder="Image URLs (Separate with commas)">
+            <button type="submit" id="submitBtn" class="btn-add">Publish Listing</button>
+            <button type="button" id="cancelBtn" class="btn-cancel" onclick="resetFormState()">Cancel Edit</button>
+        </form>
+    </section>
+
+    <div class="container">
+        <aside>
+            <div style="background: white; padding: 1rem; border-radius: 8px; border: 1px solid var(--border);">
+                <h3>Filter by Make</h3>
+                <select id="makeFilter" style="width: 100%; margin-top: 10px;" onchange="renderListings()">
+                    <option value="all">All Makes</option>
+                </select>
+            </div>
+        </aside>
+        <main class="listings" id="listingsContainer"></main>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:3000/api";
+        let cars = []; // Local view mirror fed from database tracking array
+        let currentUserRole = "buyer"; 
+        let editMode = false;
+        let editId = null;
+
+        const listingsContainer = document.getElementById('listingsContainer');
+        const carForm = document.getElementById('carForm');
+        const makeFilter = document.getElementById('makeFilter');
+        const formTitle = document.getElementById('formTitle');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+
+        // TABS TOGGLER
+        function switchTab(target) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+            if (target === 'login') {
+                document.getElementById('tabLogin').classList.add('active');
+                document.getElementById('loginFormZone').classList.add('active');
+            } else {
+                document.getElementById('tabRegister').classList.add('active');
+                document.getElementById('registerFormZone').classList.add('active');
+            }
+        }
+
+        // DATABASE RECONCILIATION CORES
+        async function loadCarsFromDatabase() {
+            try {
+                const response = await fetch(`${API_URL}/cars`);
+                cars = await response.json();
+                
+                // Track picture positions safely
+                cars = cars.map(car => ({ ...car, currentImgIndex: 0 }));
+                renderListings();
+            } catch (err) {
+                console.error("Error connecting to Node server: ", err);
+            }
+        }
+
+        // DATABASE REGISTRATION CONTROLLER
+        async function handleRegister() {
+            const username = document.getElementById('regUsername').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const master = document.getElementById('regMasterKey').value;
+
+            if(!username || !password) return alert("Fill out credentials.");
+            if(master !== "projectcars") return alert("Invalid Master Access Key.");
+
+            try {
+                const response = await fetch(`${API_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const result = await response.json();
+
+                if (!response.ok) throw new Error(result.error);
+
+                alert(result.message);
+                document.getElementById('regUsername').value = "";
+                document.getElementById('regPassword').value = "";
+                document.getElementById('regMasterKey').value = "";
+                switchTab('login');
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // DATABASE LOGIN VALIDATOR
+        async function handleLogin() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const result = await response.json();
+
+                if(!response.ok) throw new Error(result.error);
+
+                currentUserRole = "admin";
+                document.getElementById('roleBadge').textContent = `Admin: ${result.username}`;
+                document.getElementById('roleBadge').style.background = "#dbeafe";
+                document.getElementById('roleBadge').style.color = "#1e40af";
+                document.getElementById('adminPanel').style.display = "block";
+                document.getElementById('authScreen').style.display = "none";
+                
+                loadCarsFromDatabase();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function loginAsGuest() {
+            currentUserRole = "buyer";
+            document.getElementById('roleBadge').textContent = "Buyer Mode";
+            document.getElementById('authScreen').style.display = "none";
+            loadCarsFromDatabase();
+        }
+
+        function logout() {
+            document.getElementById('authScreen').style.display = "flex";
+            document.getElementById('adminPanel').style.display = "none";
+            document.getElementById('loginUsername').value = "";
+            document.getElementById('loginPassword').value = "";
+            resetFormState();
+        }
+
+        // LIGHTBOX
+        function openFullscreen(imgSrc, event) {
+            event.stopPropagation();
+            const lightbox = document.getElementById('lightbox');
+            const lightboxImg = document.getElementById('lightboxImg');
+            lightboxImg.src = imgSrc;
+            lightbox.style.display = "flex";
+        }
+        function closeFullscreen() { document.getElementById('lightbox').style.display = "none"; }
+
+        // MANAGE DATA WRITES (Add & Edit Pipelines)
+        carForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const imgInput = document.getElementById('formImg').value;
+            let imageArray = imgInput.split(',').map(url => url.trim()).filter(url => url !== "");
+            if(imageArray.length === 0) imageArray.push('https://via.placeholder.com/500x300?text=No+Image');
+
+            const carPayload = {
+                make: document.getElementById('formMake').value,
+                model: document.getElementById('formModel').value,
+                type: document.getElementById('formType').value,
+                price: document.getElementById('formPrice').value,
+                year: document.getElementById('formYear').value,
+                phone: document.getElementById('formPhone').value,
+                images: imageArray
+            };
+
+            try {
+                if (editMode) {
+                    // Quick strategy for edit matching local fallback demo: Delete and Add
+                    await fetch(`${API_URL}/cars/${editId}`, { method: 'DELETE' });
+                }
+                
+                await fetch(`${API_URL}/cars`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(carPayload)
+                });
+
+                resetFormState();
+                carForm.reset();
+                loadCarsFromDatabase();
+            } catch (err) {
+                console.error("Database write error: ", err);
+            }
+        });
+
+        function startEdit(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            editMode = true;
+            editId = id;
+            document.getElementById('formMake').value = car.make;
+            document.getElementById('formModel').value = car.model;
+            document.getElementById('formType').value = car.type;
+            document.getElementById('formPrice').value = car.price;
+            document.getElementById('formYear').value = car.year;
+            document.getElementById('formPhone').value = car.phone;
+            document.getElementById('formImg').value = car.images.join(', ');
+
+            formTitle.textContent = "Edit Car Listing Details";
+            submitBtn.textContent = "Save Changes";
+            cancelBtn.style.display = "inline-block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetFormState() {
+            editMode = false;
+            editId = null;
+            formTitle.textContent = "Add a New Car Listing";
+            submitBtn.textContent = "Publish Listing";
+            cancelBtn.style.display = "none";
+            carForm.reset();
+        }
+
+        async function deleteCar(id) {
+            if(confirm("Delete this vehicle listing completely from server database?")) {
+                try {
+                    await fetch(`${API_URL}/cars/${id}`, { method: 'DELETE' });
+                    if(editId === id) resetFormState();
+                    loadCarsFromDatabase();
+                } catch(err) {
+                    console.error(err);
+                }
+            }
+        }
+
+        function changeImage(id, direction, event) {
+            event.stopPropagation();
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            car.currentImgIndex += direction;
+            if (car.currentImgIndex >= car.images.length) car.currentImgIndex = 0;
+            if (car.currentImgIndex < 0) car.currentImgIndex = car.images.length - 1;
+            renderListings();
+        }
+
+        // RENDER METHOD ENGINE
+        function renderListings() {
+            const filterValue = makeFilter.value;
+            listingsContainer.innerHTML = '';
+            const filteredCars = cars.filter(car => filterValue === 'all' || car.make === filterValue);
+
+            filteredCars.forEach(car => {
+                const card = document.createElement('div');
+                card.className = 'car-card';
+                const showSliderBtns = car.images.length > 1;
+                const activeImage = car.images[car.currentImgIndex];
+
+                card.innerHTML = `
+                    <div class="slider-container" onclick="openFullscreen('${activeImage}', event)">
+                        ${showSliderBtns ? `<button class="slider-btn prev-btn" onclick="changeImage(${car.id}, -1, event)">&#10094;</button>` : ''}
+                        <img src="${activeImage}" class="car-img" onerror="this.src='https://via.placeholder.com/500x300?text=Image+Not+Found'">
+                        ${showSliderBtns ? `<button class="slider-btn next-btn" onclick="changeImage(${car.id}, 1, event)">&#10095;</button>` : ''}
+                        <div class="img-counter">${car.currentImgIndex + 1} / ${car.images.length}</div>
+                    </div>
+                    <div class="car-info">
+                        <div>
+                            <div class="car-price">${car.price}</div>
+                            <h3>${car.year} ${car.make} ${car.model}</h3>
+                            <p style="color: grey; font-size: 0.9rem; margin-top: 4px;">${car.type}</p>
+                            <a href="tel:${car.phone}" class="call-link">📞 Call Owner (${car.phone})</a>
+                        </div>
+                        <div class="actions-div" id="actions-${car.id}" style="display: ${currentUserRole === 'admin' ? 'flex' : 'none'};">
+                            <button class="btn-action edit-bg" onclick="startEdit(${car.id})">Edit</button>
+                            <button class="btn-action del-bg" onclick="deleteCar(${car.id})">Delete</button>
+                        </div>
+                    </div>
+                `;
+                listingsContainer.appendChild(card);
+            });
+            updateFilterOptions();
+        }
+
+        function updateFilterOptions() {
+            const currentSelection = makeFilter.value;
+            const uniqueMakes = [...new Set(cars.map(c => c.make))];
+            makeFilter.innerHTML = '<option value="all">All Makes</option>';
+            uniqueMakes.forEach(make => {
+                const opt = document.createElement('option');
+                opt.value = make;
+                opt.textContent = make;
+                if(make === currentSelection) opt.selected = true;
+                makeFilter.appendChild(opt);
+            });
+        }
+    </script>
+</body>
+</html>
